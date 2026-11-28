@@ -1,0 +1,48 @@
+{
+  "defaults": {
+    "beta": 4.0,
+    "n_samples": 4000,
+    "tsteps": 2000,
+    "steps_per_measurement": 5,
+    "max_q_samples": 2500,
+    "exact_tol": 1e-12,
+    "almost_tol": 1e-7,
+    "max_positive_group": 3,
+    "max_candidate_positives": 16,
+    "enable_true_loop_updates": 0,
+    "enable_multiset_cut_glue": 0,
+    "multiset_cut_glue_depth_max": 2
+  },
+  "cases": [
+    {
+      "label": "mode1_uniform_t",
+      "mode": "mode1_heterogeneous_t_only",
+      "t_b": [1, 1, 1, 1],
+      "v_b": [1, 1, 1, 1]
+    },
+    {
+      "label": "mode1_staggered_t",
+      "mode": "mode1_heterogeneous_t_only",
+      "t_b": [1, 2, 1, 2],
+      "v_b": [1, 1, 1, 1]
+    },
+    {
+      "label": "mode2_uniform_v",
+      "mode": "mode2_heterogeneous_v_only",
+      "t_b": [1, 1, 1, 1],
+      "v_b": [1, 1, 1, 1]
+    },
+    {
+      "label": "mode2_ramp_v",
+      "mode": "mode2_heterogeneous_v_only",
+      "t_b": [1, 1, 1, 1],
+      "v_b": [1, 2, 3, 4]
+    },
+    {
+      "label": "mode3_ramp_both",
+      "mode": "mode3_heterogeneous_t_and_v",
+      "t_b": [1, 2, 3, 4],
+      "v_b": [4, 3, 2, 1]
+    }
+  ]
+}

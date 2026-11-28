@@ -1,0 +1,29 @@
+{
+  "defaults": {
+    "tsteps": 2000,
+    "steps_per_measurement": 5,
+    "enable_true_loop_updates": 0,
+    "enable_multiset_cut_glue": 0,
+    "multiset_cut_glue_depth_max": 2
+  },
+  "cases": [
+    {
+      "label": "uniform_t_uniform_v_beta10_1m",
+      "mode": "uniform_t_uniform_v",
+      "beta": 10.0,
+      "n_samples": 1000000,
+      "max_q_samples": 1000000,
+      "t_b": [1, 1, 1, 1],
+      "v_b": [1, 1, 1, 1]
+    },
+    {
+      "label": "uniform_t_uniform_v_beta10_3m",
+      "mode": "uniform_t_uniform_v",
+      "beta": 10.0,
+      "n_samples": 3000000,
+      "max_q_samples": 3000000,
+      "t_b": [1, 1, 1, 1],
+      "v_b": [1, 1, 1, 1]
+    }
+  ]
+}

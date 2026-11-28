@@ -1,0 +1,16 @@
+# Runtime/build products
+mpi/build/*
+!mpi/build/.gitkeep
+mpi/logs/*
+!mpi/logs/.gitkeep
+mpi/results/*
+!mpi/results/.gitkeep
+*.exe
+*.obj
+*.o
+*.out
+*.log
+__pycache__/
+*.py[cod]
+chemistry/work/
+chemistry/lih_otoc/compiler_bin.txt

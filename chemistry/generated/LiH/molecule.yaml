@@ -1,0 +1,10 @@
+name: LiH
+basis: sto-3g
+charge: 0
+multiplicity: 1
+units: angstrom
+mapping: jordan_wigner
+backend: psi4
+geometry:
+  - [Li, [0.0, 0.0, 0.0]]
+  - [H, [0.0, 0.0, 1.595]]

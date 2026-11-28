@@ -1,0 +1,16 @@
+q=6 exact enumeration; cyclic-midpoint state-specific signature inventory
+Algorithm: for each negative (x0,sq), test all 6 cyclic source cuts; split each 3+3; look up positive mass by (x0,q,doubled-count(P/Q)); select max capacity and greedily debit inventory.
+Positive words are pooled by signature. Per-word canceled/remaining masses are proportional bookkeeping only, not unique word-to-word pairs.
+negative state configurations: 384
+positive state configurations: 640
+positive unique (x0,sq): 640
+negative absolute mass: 6450.276003154888
+positive mass: 10750.460005258146
+raw average sign: 0.250000000000
+paired negative mass: 6141.589387016264
+residual negative mass: 308.686616138623
+paired sign diagnostic (1 - residual_negative / total_abs): 0.982053871649
+negative fully paired rows: 352
+negative partially paired rows: 0
+negative unpaired rows: 32
+positive configs with remaining allocated mass: 544

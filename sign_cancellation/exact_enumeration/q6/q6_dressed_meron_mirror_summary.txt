@@ -1,0 +1,33 @@
+Exact q=6 dressed-meron mirror check
+Negative state configurations: 384
+Sources with q4-meron + Pi^2 factorization: 384
+Factorization instances (alternate slots counted): 576
+Sources with multiple valid factorizations: 192
+Sources with multiple distinct meron cores: 64
+Generated mirror candidates: 5760
+Candidate words present in exact positive q6 inventory: 4608
+Inventory hits with weight equal to source magnitude: 4608
+Sources with at least one exact same-x0 positive q6 hit: 384
+Sources with at least one equal-weight positive hit: 384
+Distinct reachable positive state configurations (deduplicated): 272
+Reachable positive weight: 4225.690926048239
+Primary-factorization reachable positive configurations: 248
+Primary-factorization reachable positive weight: 3765.339579819979
+Primary-factorization sources with a positive hit: 384
+Total negative absolute weight: 6450.276003154888
+Distinct exact positive outputs per source: {2: 32, 4: 64, 6: 224, 8: 64}
+Primary-only anchor-preserving one-to-one equal-weight matching: 248/384
+All-factorization anchor-preserving one-to-one equal-weight matching: 264/384
+Primary-only any-slot one-to-one equal-weight matching: 248/384
+All-factorization any-slot one-to-one equal-weight matching: 264/384
+Distinct positives used by all-factorization anchor match: 264
+Distinct positives used by all-factorization any-slot match: 264
+Greedy primary-factorization 1:1 assignments: 248/384
+Greedy all-factorization 1:1 assignments: 264/384
+Positive q6 state configurations total: 640
+All-factorization positives reachable by mirror candidates: 272
+All-factorization positive configurations left unused: 376
+Unused with a candidate but not selected: 8
+Unused with no generated mirror candidate: 368
+Mirror rule: code-label convention; abcd -> abba and dccd; add abab/baba for nonlocal pairs 02,20,13,31 in either half.
+Dressing policies: anchor-preserving reattachment uses a mirror-trace slot with the original anchor state; any-slot diagnostic allows every insertion slot. Cyclic-boundary insertions remain at the boundary.

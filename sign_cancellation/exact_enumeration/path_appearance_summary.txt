@@ -1,0 +1,6 @@
+q appearing_paths total_appearances negative positive zero
+0 1 6 0 6 0
+2 4 24 0 16 8
+4 64 384 32 96 256
+6 1024 6144 384 640 5120
+8 16384 98304 3584 4608 90112

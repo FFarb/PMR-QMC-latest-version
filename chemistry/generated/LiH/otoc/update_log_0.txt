@@ -1,0 +1,31 @@
+Update statistics (attempted/accepted):
+swap: 21257 / 437
+pair_delete: 21543 / 19995
+pair_insert: 99309 / 36198
+cycle_completion: 98626 / 0
+block_swap: 0 / 0
+spin_flip: 0 / 0
+inner_loop_reversal: 6687 / 6687
+loop_exchange: 112 / 112
+multiset_cut_glue: 1683 / 1683
+single_insert: 0 / 0
+single_remove: 0 / 0
+accepted_fundamental_cycles: 198
+loop_detection_events: 22558
+avg_loops_detected: 0.301401
+avg_loop_length: 2.07408
+loop_exchange_equal_len: 109 / 109
+loop_exchange_diff_len: 3 / 3
+segment_exchange_count: 201
+inverse_exchange_count: 286
+degenerate_inverse_count: 1196
+segment_exchange_attempts_accepts: 201 / 201
+inverse_exchange_attempts_accepts: 286 / 286
+degenerate_inverse_attempts_accepts: 1196 / 1196
+inner_loop_reversal_rejects: 0
+loop_exchange_rejects: 0
+true_loop_invariance_violations: 0
+true_loop_max_abs_weight_diff: 3.55271e-15
+weight_consistency_checks: 850000
+weight_consistency_mismatches: 0
+weight_consistency_max_rel_diff: 0

@@ -1,0 +1,39 @@
+{
+  "timestamp_utc": "2026-02-17T03:18:42.459096Z",
+  "name": "LiH",
+  "internal_name": "LiH_eeba5704e860",
+  "basis": "sto-3g",
+  "charge": 0,
+  "multiplicity": 1,
+  "units": "angstrom",
+  "mapping": "jordan_wigner",
+  "geometry": [
+    [
+      "Li",
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    [
+      "H",
+      [
+        0.0,
+        0.0,
+        1.595
+      ]
+    ]
+  ],
+  "R": null,
+  "hpq": "hpq.npy",
+  "gpqrs": "gpqrs.npy",
+  "hpq_sha256": "49aec90472e5807920d38f6aa41fdf9a01e04c5d987fdd28e83184970cb87b47",
+  "gpqrs_sha256": "50647feefc998ce7e24570beaeec6b0ac0c1194434c2d0acebb89a87355c65df",
+  "cache_file": "integrals_cache/H1-Li1_sto-3g_singlet_LiH_eeba5704e860.hdf5",
+  "hpq_source": "MolecularData.one_body_integrals",
+  "gpqrs_source": "MolecularData.two_body_integrals",
+  "spin_orbital_order": "index = 2*spatial + 0(alpha), 1(beta)",
+  "constant_includes_nuclear_repulsion": true,
+  "backend": "psi4"
+}

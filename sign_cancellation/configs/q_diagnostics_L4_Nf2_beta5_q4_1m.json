@@ -1,0 +1,13 @@
+{
+  "systems": [{"L": 4, "Nf": 2}],
+  "beta_grid": [5.0],
+  "samples_per_run": 1000000,
+  "max_sampled_q": 999,
+  "t": 1.0,
+  "v": 1.0,
+  "tsteps": 1500,
+  "steps_per_measurement": 5,
+  "enable_true_loop_updates": 0,
+  "enable_multiset_cut_glue": 0,
+  "multiset_cut_glue_depth_max": 2
+}

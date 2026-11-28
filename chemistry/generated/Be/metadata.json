@@ -1,0 +1,31 @@
+{
+  "timestamp_utc": "2026-11-28T16:42:11.921834Z",
+  "name": "Be",
+  "internal_name": "Be_5b6af2b21894",
+  "basis": "sto-3g",
+  "charge": 0,
+  "multiplicity": 1,
+  "units": "angstrom",
+  "mapping": "jordan_wigner",
+  "geometry": [
+    [
+      "Be",
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ]
+  ],
+  "R": null,
+  "hpq": "hpq.npy",
+  "gpqrs": "gpqrs.npy",
+  "hpq_sha256": "0bdbdca270b9a0c0d82276618731ec1396124f6b50a96ac426f278367751cc95",
+  "gpqrs_sha256": "86e0b31a4c561d55580dc1a4c764f30a680c9beca87e801cb4cac97c14e9e8f8",
+  "cache_file": "integrals_cache/Be1_sto-3g_singlet_Be_5b6af2b21894.hdf5",
+  "hpq_source": "MolecularData.one_body_integrals",
+  "gpqrs_source": "MolecularData.two_body_integrals",
+  "spin_orbital_order": "index = 2*spatial + 0(alpha), 1(beta)",
+  "constant_includes_nuclear_repulsion": true,
+  "backend": "psi4"
+}

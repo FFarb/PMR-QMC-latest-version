@@ -1,0 +1,14 @@
+{
+  "systems": [
+    [
+      12,
+      4
+    ]
+  ],
+  "matrix_max_q": 12,
+  "path_qmax_requested": 4,
+  "path_qmax_actual": {
+    "12:4": 4
+  },
+  "classification": "research diagnostics only; no sampler changes"
+}

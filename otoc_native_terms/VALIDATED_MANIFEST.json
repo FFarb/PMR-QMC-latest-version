@@ -1,0 +1,27 @@
+{
+  "artifact": "PMR_TERM_OTOC_V1",
+  "status": "PMR_TERM_ONLY_TEST_ARTIFACT",
+  "PMR_TERM_ONLY": true,
+  "PROJECTED_OPERATORS": false,
+  "ARBITRARY_PAULI": false,
+  "QSEC": false,
+  "FULL_Q": false,
+  "ED_IN_PRODUCTION": false,
+  "HILBERT_ENUMERATION": false,
+  "beta": 1.0,
+  "times": [0.0,0.15,0.30,0.45,0.60,0.75,0.90,1.05,1.20,1.35,1.50,1.65,1.80,1.95,2.10],
+  "samples": 10000,
+  "models": ["n2","n4"],
+  "seeds": {"n2":1202,"n4":1404},
+  "production_entry": "src/otoc_term/pmr_term_otoc.hpp::evaluate_pmr_term_otoc_configuration",
+  "reference_entry": "validation_tools/ed_term_reference.py",
+  "plots": "benchmark_run/pmr_term_otoc_n2n4_final",
+  "benchmark_summary": {
+    "n2_mean_abs_error": 0.04113409968478551,
+    "n2_max_abs_error": 0.04113409968478560,
+    "n4_mean_abs_error": 0.013361413505759027,
+    "n4_max_abs_error": 0.25245198791734970,
+    "n4_worst_pair": [1,1,2.10]
+  },
+  "notes": "ED and plot scripts are validation-only; PMRQMC core is copied unchanged."
+}
