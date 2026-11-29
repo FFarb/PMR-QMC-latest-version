@@ -48,6 +48,7 @@ flowchart TD
 - [Live examples, inputs, and saved results](docs/LIVE_EXAMPLES.md)
 - [Unwrapped-S sign invariant and evidence](sign_cancellation/reports/UNWRAPPED_S_INVARIANT.md)
 - [Move selection and detailed balance](docs/MOVE_SEMANTICS.md)
+- [Independent sampler validation](docs/SAMPLER_VALIDATION.md)
 
 ## Build entry points
 

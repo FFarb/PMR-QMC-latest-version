@@ -18,6 +18,8 @@
 //
 
 #include <iostream>
+#include <iomanip>
+#include <limits>
 #include <fstream>
 #include <vector>
 #include <string>
@@ -479,7 +481,7 @@ PZdata PZcomp(const vector<pair<complex<double>,vector<int>>>& data) {
         for(int l = 0; l < Z_track[k].size(); l++){
             int k_l_index = Z_track[k][l];
             complex<double> coeff_k_l = coeffs[k_l_index];
-            if (abs(coeff_k_l) > 1e-8){
+            if (coeff_k_l != complex<double>{}){
                 //zero_coeffs_for_k.push_back(l);
                 ztrack_k.push_back(k_l_index);
             }
@@ -522,7 +524,7 @@ int none(dbitset v){
 ofstream output;
 
 void output_complex(complex<double> z){
-    if(abs(z.imag()) < 1E-8) output << z.real(); else output << "{" << z.real() << "," << z.imag() << "}";
+    if(z.imag() == 0) output << z.real(); else output << "{" << z.real() << "," << z.imag() << "}";
 }
 
 // Build `hamiltonian.hpp` for the Hamiltonian alone.
@@ -1024,6 +1026,7 @@ int main(int argc , char* argv[]){
     if(argc < 2){ cout << "Usage: ./prepare.bin hamiltonian.txt observable_1.txt observable_2.txt ..." << endl; exit(1);}
     cout << "Preparing PMR for the Hamiltonian and computing the list of fundamental cycles...";
     output.open("hamiltonian.hpp");
+    output << std::setprecision(std::numeric_limits<double>::max_digits10);
     main1(argc, argv);
     cout << "done" << endl;
     if(argc >= 3){

@@ -12,7 +12,7 @@ Each allowed nearest-neighbour hop changes `S` by exactly `+1` or `-1`. The filt
 
 Before the first central-axis state is seen, the filter rejects if that axis residue already lies within the previously swept interval `[S_min,S_max]`. After the first axis is identified, it rejects any later step with `S mod L = C`. The extrema are updated after these checks. A starting configuration on the central axis is rejected. Retaining the unwrapped interval distinguishes path branches that share a state after coordinates are reduced modulo `L`.
 
-The sampler applies the rule to `Nf=2` and `Nf=L-2`. In the latter sector, the two holes (`~occupation`) are the tracked objects. A nearest-neighbour hop toggles the same pair of bits in particle and hole coordinates, so the unwrapped coordinate and axis test retain the same definition. The archived 100,000-sample sweep directly tested `Nf=2`; the complementary-sector implementation is available but lacks a matched archived run.
+The sampler applies the rule to `Nf=2` and `Nf=L-2`. In the latter sector, the two holes (`~occupation`) are the tracked objects. A nearest-neighbour hop toggles the same pair of bits in particle and hole coordinates, so the unwrapped coordinate and axis test retain the same definition. The archived 100,000-sample sweep tested `Nf=2`. Independent complementary-sector checks are recorded in [Sampler validation](../../docs/SAMPLER_VALIDATION.md).
 
 ## Observed 100,000-sample result
 

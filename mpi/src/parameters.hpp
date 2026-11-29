@@ -25,8 +25,8 @@
 #define stepsPerMeasurement 18
 #define beta_default   40
 #define PARTICLE_NUMBER_TARGET -1
-#define EVEN_SUBLATTICE_TARGET 3
-#define ODD_SUBLATTICE_TARGET 3
+#define EVEN_SUBLATTICE_TARGET -1
+#define ODD_SUBLATTICE_TARGET -1
 
 //
 // Below is the list of standard observables:
@@ -57,6 +57,9 @@
 #define ENABLE_TRUE_LOOP_UPDATES (ENABLE_LOOP_REVERSAL || ENABLE_LOOP_EXCHANGE)
 #define ENABLE_TRUE_LOOP_EXCHANGE ENABLE_LOOP_EXCHANGE
 #define ENABLE_MULTISET_CUT_GLUE 0 // retired multi-step compatibility switch; depth-one segment move has its own switch
+#ifndef ENABLE_TARGETED_LOOPS
+#define ENABLE_TARGETED_LOOPS 1
+#endif
 #define ENABLE_CYCLE_COMPLETION 1
 #define ENABLE_BLOCK_SWAP 1
 #define MULTISET_CUT_GLUE_DEPTH_MAX 1   // keep legacy cut-glue capped at depth 1 if re-enabled for diagnostics

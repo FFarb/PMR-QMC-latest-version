@@ -27,6 +27,7 @@ Each input line contains a real coefficient followed by one-based site/Pauli pai
 | `ENABLE_LOOP_REVERSAL` | Enables closed-loop reversal. |
 | `ENABLE_LOOP_EXCHANGE` | Enables exchange of same-vertex closed loops. |
 | `ENABLE_SEGMENT_EXCHANGE` | Enables one distinct-endpoint depth-one segment proposal. |
+| `ENABLE_TARGETED_LOOPS` | Enables insertion/removal of three- and four-hop closed loops to improve mixing. |
 | `ENABLE_CYCLE_COMPLETION`, `ENABLE_BLOCK_SWAP` | Enables cycle-completion and block-swap proposal families. |
 | `LOG_UPDATE_STATS` | Enables per-rank attempted/transformed update counts. |
 | `MEASURE_*` | Compile-time switches for standard observables. Energy and its diagonal/off-diagonal components and squares are enabled in the packaged MPI parameters; magnetization switches are available separately. |
@@ -35,7 +36,7 @@ Each input line contains a real coefficient followed by one-based site/Pauli pai
 | `EXPORT_GREEDY_STATS` | Enables diagnostic path-statistics CSV output. |
 | `WORM_UPDATE` | Selects the alternate worm update implementation. |
 
-Cycle-search behavior is controlled by `EXHAUSTIVE_CYCLE_SEARCH`, `GAPS_GEOMETRIC_PARAMETER`, and `COMPOSITE_UPDATE_BREAK_PROBABILITY`. Checkpoint and trace diagnostics are controlled by `SAVE_*`, `RESUME_CALCULATION`, `HURRY_ON_SIGTERM`, `LOG_H_SERIES`, and `LOG_WEIGHT_TRACE` macros in the parameter header.
+The ordinary cycle proposal uses gap-free windows. `EXHAUSTIVE_CYCLE_SEARCH` controls its maximum window length. Checkpoint and trace diagnostics are controlled by `SAVE_*`, `RESUME_CALCULATION`, `HURRY_ON_SIGTERM`, `LOG_H_SERIES`, and `LOG_WEIGHT_TRACE` macros in the parameter header.
 
 Slurm environment settings include `HAMILTONIAN_PATH`, `BETA_VALUE`, `BETA_TRAJECTORY`, `BETA_FINAL`, `BETA_STEP`, `STEPS_VALUE`, `TSTEPS_VALUE`, `STEPS_PER_MEASUREMENT_VALUE`, particle and sublattice targets, the three independent update toggles, `LOG_UPDATE_STATS_VALUE`, `RESULTS_ROOT`, and `RUN_TAG`. A beta trajectory runs the configured sequence and writes per-beta outputs plus combined text and TSV summaries.
 

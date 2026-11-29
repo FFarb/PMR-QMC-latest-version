@@ -211,6 +211,7 @@ int main(int argc, char* argv[]){
 		summary_log << "ENABLE_LOOP_REVERSAL=" << ENABLE_LOOP_REVERSAL << std::endl;
 		summary_log << "ENABLE_LOOP_EXCHANGE=" << ENABLE_LOOP_EXCHANGE << std::endl;
 		summary_log << "ENABLE_SEGMENT_EXCHANGE=" << ENABLE_SEGMENT_EXCHANGE << std::endl;
+		summary_log << "ENABLE_TARGETED_LOOPS=" << ENABLE_TARGETED_LOOPS << std::endl;
 		summary_log << "LOG_UPDATE_STATS=" << LOG_UPDATE_STATS << std::endl;
 		summary_log << "ENABLE_CYCLE_COMPLETION=" << ENABLE_CYCLE_COMPLETION << std::endl;
 		summary_log << "ENABLE_BLOCK_SWAP=" << ENABLE_BLOCK_SWAP << std::endl;

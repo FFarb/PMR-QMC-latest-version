@@ -14,13 +14,19 @@ For Hamiltonian evaluation cost `C_H`, trace reconstruction costs `O(q C_H)` and
 
 ## Update scheduler
 
-The ordinary scheduler selects a composite update with probability 0.8, block swap with probability 0.1, and classical spin move with probability 0.1. The composite chain selects among enabled elementary moves: adjacent swap, pair delete, pair insert, optional cycle completion, loop reversal, loop exchange, and depth-one segment exchange. Each enabled elementary move occupies one scheduler slot; toggles therefore change its selection probability. The chain saves the original word and cycle metadata, accumulates proposal factors, and applies a final Metropolis decision. Rejection restores the original state.
+The ordinary scheduler reserves 80% of attempts for word proposals. It selects uniformly among enabled moves: adjacent swap, pair delete, pair insert, cycle completion, loop reversal, loop exchange, segment exchange, and targeted loop insertion/removal. The next 10% of attempts go to block rotation when enabled and the word has at least two operators. Remaining attempts go to classical root moves. Each proposal retains the old weight as the Metropolis denominator and restores the old configuration on rejection.
+
+For Hamiltonians with imaginary hopping coefficients, 10% of word attempts draw two elementary proposals independently and apply one Metropolis decision to the resulting word. The forward/reverse ratios multiply, and the reverse route visits the intermediate word in the opposite order. This allows a transition through an intermediate word with zero real-part weight. A configured sector applies to every visited vertex of each proposed trace.
+
+Cycle completion draws a contiguous window of distinct generators and replaces it by a uniformly shuffled complement from a uniformly selected fundamental cycle containing the window. Let the original and proposed word lengths be `q,q'`, and the removed and inserted window lengths be `r,p`. With `R(q)=min(q,rmax)+1` possible window lengths and `n_f,n_r` matching cycles, the reverse/forward probability ratio is `R(q)/R(q') × n_f/n_r × p!/r!`. The number of cut positions is identical in both directions.
+
+The targeted move selects a length of three or four and a cut. Insertion walks through legal nonzero hops without repeating a generator, with the last hop constrained to return to the cut state. Removal evaluates the insertion probability of the selected word by replaying that same rule. For an insertion the Hastings factor is the product of the available choices at each step. Removal uses its reciprocal.
 
 The independent compile-time switches are `ENABLE_LOOP_REVERSAL`, `ENABLE_LOOP_EXCHANGE`, and `ENABLE_SEGMENT_EXCHANGE`. `LOG_UPDATE_STATS` enables per-rank move statistics. Slurm variables with the corresponding `_VALUE` suffix configure cluster builds.
 
 ## Loop reversal
 
-Choose trace indices `a<b` such that `b-a≥2` and `z[a]=z[b]`. The subword is a closed loop. Replace `S = S1 · loop · S3` by `S' = S1 · reverse(inverse(loop)) · S3`. The transformation preserves endpoints and closure. For the Hermitian PMR terms used by this code, it reverses the intermediate path and energy nodes and has unit absolute-weight ratio. Sector checks still apply. After trace-cache construction, selecting/checking a pair is constant time; rewriting and refreshing the weight is `O(q C_H + q²)`.
+Choose trace indices `a<b` such that `b-a≥2` and `z[a]=z[b]`. The subword is a closed loop. Replace it by its reverse with each generator inverted. The proposal is symmetric and preserves the energy-node multiset. For complex hopping, conjugating one subloop can change the real part of the full amplitude. The sampler therefore evaluates a candidate weight and applies Metropolis acceptance.
 
 ## Same-vertex loop exchange
 
@@ -32,17 +38,11 @@ The move preserves closure and the multiset of visited energy nodes; its absolut
 
 ## Distinct-endpoint depth-one segment exchange
 
-The segment proposal uses repeated vertices with pattern `u,v,u,v`. Its two exchanged outer pieces both connect `u→v`; the intervening connector returns `v→u`. This is distinct from loop exchange, whose subwords are both `u→u`. The candidate family also includes inverse and degenerate-inverse forms.
-
-`general_cut_glue_step()` builds the valid anchors and candidates, applies one candidate, and verifies that the reverse candidate exists. Its Hastings factor is the ratio of reverse to forward proposal probability:
-
-`q_reverse/q_forward = (m_reverse A_forward C_forward)/(m_forward A_reverse C_reverse)`,
-
-where `A` is the number of valid anchors, `C` the number of candidates at the selected anchor, and `m` the multiplicity of the selected transformation. The scheduler multiplies this factor into the composite proposal factor before the final Metropolis test. Exactly one segment proposal is made per selected move; there is no multicut chain. Candidate generation and reverse counting are `O(q²)` in the current implementation, followed by an `O(q C_H + q²)` weight refresh.
+`propose_segment_exchange()` draws four distinct trace indices uniformly. It exchanges the outer segments at a `u,v,u,v` pattern. At a `u,v,v,u` pattern, it also reverses and inverts both outer segments. In either case, the middle connector stays in place between them. Distinct endpoint states `u≠v` are required. The inverse uses the same outer cuts with the inner cuts shifted to match the exchanged lengths. This pairs cut tuples with equal probability and yields a Hastings factor of one. Trace construction and the cut proposal take linear time in word length before the weight refresh.
 
 ## Weight and update statistics
 
-`LOG_UPDATE_STATS=1` writes `update_log_<rank>.txt` with per-move proposal and transformation counts, loop-class diagnostics, and weight-consistency data. “Accepted” for elementary moves records a successful transformation inside the composite chain; the final composite Metropolis decision determines whether the entire chain is committed.
+`LOG_UPDATE_STATS=1` writes `update_log_<rank>.txt` with attempt counts and committed proposals. Two-proposal attempts have a separate counter.
 
 ## Measurements and OTOC
 

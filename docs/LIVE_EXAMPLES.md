@@ -1,5 +1,7 @@
 # Reproducible PMR-QMC examples
 
+The CSVs and update counts below are archived from the initial release, before the sampler corrections. The commands rebuild the current sampler. Independent sampler validation is recorded in [Sampler validation](SAMPLER_VALIDATION.md).
+
 Each example builds a Hamiltonian and the native-term OTOC driver, then records 100,000 measurement samples. OTOC inputs are Hamiltonian-table indices for `D_aP_a` and `D_bP_b`. Each output directory contains the complex time-series CSV and, when enabled, the update-count log.
 
 ## Execution

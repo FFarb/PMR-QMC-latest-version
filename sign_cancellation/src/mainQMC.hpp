@@ -82,17 +82,6 @@ inline bool approx_equal_energy(double a, double b, double rel_tol = 1e-12, doub
 	return diff <= std::max(abs_tol, rel_tol * scale);
 }
 
-inline double zero_small(double x, double eps = 1e-18){
-	return (fabs(x) < eps) ? 0.0 : x;
-}
-
-inline std::complex<double> zero_small(std::complex<double> z, double eps = 1e-18){
-	double re = (fabs(std::real(z)) < eps) ? 0.0 : std::real(z);
-	double im = (fabs(std::imag(z)) < eps) ? 0.0 : std::imag(z);
-	return std::complex<double>(re, im);
-}
-
-// Precomputed (-beta)^q / q! and q! for q <= qmax to avoid repeated work.
 ExExFloat beta_pow_factorial[qmax]; // contains the values (-beta)^q / q!
 double factorial[qmax]; // contains the values q!
 int cycle_len[Ncycles];
@@ -531,14 +520,14 @@ void load_QMC_data(){
 double CalcEnergy(){ // calculate the energy <z | D_0 | z> of a given configuration of spins
 	std::complex<double> sum = 0; // accumulator (may be complex if D0_coeff has imag parts)
 	for(int i=0;i<D0_size;i++) sum -= double(2*(int((D0_product[i] & (~lattice)).count())%2)-1) * D0_coeff[i]; // Z-string parity -> +/-1
-	return zero_small(sum.real()); // suppress tiny cancellation residue around zero
+	return sum.real();
 }
 
 // Calculate d_k = <z | D_k | z> for operator k (may be complex).
 std::complex<double> calc_d(int k){ // calculate d_k = <z | D_k | z> for the current configuration of spins
 	std::complex<double> sum = 0; // accumulator (D_k may be complex if Y terms exist)
 	for(int i=0;i<D_size[k];i++) sum -= double(2*(int((D_product[k][i] & (~lattice)).count())%2)-1) * D_coeff[k][i]; // Z-string parity -> +/-1
-	return zero_small(sum); // suppress tiny cancellation residue around zero
+	return sum;
 }
 
 // Apply permutation operator P_k to the spin configuration.
@@ -743,202 +732,40 @@ void build_state_occurrences(
 	for(size_t i=0;i<states.size();i++) occ[states[i]].push_back(int(i));
 }
 
-std::vector<int> slice(int a, int b){
-	std::vector<int> out;
-	if(b <= a) return out;
-	out.reserve(size_t(b-a));
-	for(int i=a;i<b;i++) out.push_back(Sq[i]);
-	return out;
-}
+bool pick_distinct_indices(int n, int k, std::vector<int>& out);
 
-std::vector<int> reverse_inverse_slice(int a, int b){
-	std::vector<int> out;
-	if(b <= a) return out;
-	out.reserve(size_t(b-a));
-	for(int i=b-1;i>=a;i--) out.push_back(inverse_operator(Sq[i]));
-	return out;
-}
-
-void replace_range_with(int l, int r, const std::vector<int>& repl){
-	for(int i=l;i<r;i++) Sq[i] = repl[i-l];
-}
-
-void build_cut_glue_candidates_for_anchor(
-	const std::unordered_map<std::bitset<N>, std::vector<int>>& occ,
-	const std::bitset<N>& anchor,
-	std::vector<CutGlueCandidate>& out
-){
-	out.clear();
-	auto it_anchor = occ.find(anchor);
-	if(it_anchor == occ.end()) return;
-	const std::vector<int>& I = it_anchor->second;
-	if(I.size() < 2) return;
-	for(size_t p=0;p<I.size();p++){
-		for(size_t q2=p+1;q2<I.size();q2++){
-			int ip = I[p], iq = I[q2];
-			for(int j=ip+1;j<iq;j++) out.push_back({CutGlueKind::DegenerateInverse, ip, j, iq, -1});
-			for(const auto& kv : occ){
-				const std::bitset<N>& v = kv.first;
-				if(v == anchor) continue;
-				const std::vector<int>& J = kv.second;
-				for(size_t r=0;r<J.size();r++){
-					for(size_t s=r+1;s<J.size();s++){
-						int j1 = J[r], j2 = J[s];
-						bool seg_pat = (ip < j1 && j1 < iq && iq < j2) || (j1 < ip && ip < j2 && j2 < iq);
-						bool inv_pat = (ip < j1 && j1 < j2 && j2 < iq) || (j1 < ip && ip < iq && iq < j2);
-						if(seg_pat || inv_pat){
-							int arr[4] = {ip, j1, iq, j2};
-							std::sort(arr, arr+4);
-							if(seg_pat) out.push_back({CutGlueKind::SegmentExchange, arr[0], arr[1], arr[2], arr[3]});
-							if(inv_pat) out.push_back({CutGlueKind::InverseSegmentExchange, arr[0], arr[1], arr[2], arr[3]});
-						}
-					}
-				}
-			}
+// A uniform draw over all four cuts is symmetric under the inverse cut mapping.
+bool apply_segment_exchange(int* word, const std::vector<std::bitset<N>>& states,
+	const std::vector<int>& cuts){
+	const int a=cuts[0], b=cuts[1], c=cuts[2], e=cuts[3];
+	const bool direct = states[a] == states[c] && states[b] == states[e];
+	const bool inverse = states[a] == states[e] && states[b] == states[c];
+	if(states[a] == states[b] || (!direct && !inverse)) return false;
+	std::vector<int> replacement;
+	replacement.reserve(e-a);
+	const auto append = [&](int first, int last){
+		if(inverse){
+			for(int j=last;j>first;j--) replacement.push_back(inverse_operator(word[j-1]));
+		}else{
+			replacement.insert(replacement.end(), word+first, word+last);
 		}
-	}
-}
-
-bool apply_cut_glue_candidate(const CutGlueCandidate& c){
-	if(c.kind == CutGlueKind::SegmentExchange){
-		int a=c.a,b=c.b,cc=c.c,d=c.d;
-		if(!(a<b && b<cc && cc<d)) return false;
-		std::vector<int> S1 = slice(a,b);
-		std::vector<int> B = slice(b,cc);
-		std::vector<int> S2 = slice(cc,d);
-		std::vector<int> repl;
-		repl.reserve(size_t(d-a));
-		repl.insert(repl.end(), S2.begin(), S2.end());
-		repl.insert(repl.end(), B.begin(), B.end());
-		repl.insert(repl.end(), S1.begin(), S1.end());
-		replace_range_with(a,d,repl);
-		return true;
-	}
-	if(c.kind == CutGlueKind::InverseSegmentExchange){
-		int a=c.a,b=c.b,cc=c.c,d=c.d;
-		if(!(a<b && b<cc && cc<d)) return false;
-		std::vector<int> S1inv = reverse_inverse_slice(a,b);
-		std::vector<int> B = slice(b,cc);
-		std::vector<int> S2inv = reverse_inverse_slice(cc,d);
-		std::vector<int> repl;
-		repl.reserve(size_t(d-a));
-		repl.insert(repl.end(), S2inv.begin(), S2inv.end());
-		repl.insert(repl.end(), B.begin(), B.end());
-		repl.insert(repl.end(), S1inv.begin(), S1inv.end());
-		replace_range_with(a,d,repl);
-		return true;
-	}
-	int a=c.a,b=c.b,cc=c.c;
-	if(!(a<b && b<cc)) return false;
-	std::vector<int> S1inv = reverse_inverse_slice(a,b);
-	std::vector<int> S2inv = reverse_inverse_slice(b,cc);
-	std::vector<int> repl;
-	repl.reserve(size_t(cc-a));
-	repl.insert(repl.end(), S2inv.begin(), S2inv.end());
-	repl.insert(repl.end(), S1inv.begin(), S1inv.end());
-	replace_range_with(a,cc,repl);
+	};
+	append(c,e);
+	replacement.insert(replacement.end(), word+b, word+c);
+	append(a,b);
+	if(std::equal(replacement.begin(), replacement.end(), word+a)) return false;
+	std::copy(replacement.begin(), replacement.end(), word+a);
 	return true;
 }
 
-bool general_cut_glue_step(){
+bool propose_segment_exchange(){
+	std::vector<int> cuts;
+	if(q < 3 || !pick_distinct_indices(q+1, 4, cuts)) return false;
 	ensure_true_loop_cache();
-	if(true_loop_cache.states.size() != size_t(q+1)) return false;
-	std::unordered_map<std::bitset<N>, std::vector<int>> occ;
-	build_state_occurrences(true_loop_cache.states, occ);
-	std::vector<std::bitset<N>> anchors;
-	anchors.reserve(occ.size());
-	for(const auto& kv : occ) if(kv.second.size() >= 2) anchors.push_back(kv.first);
-	if(anchors.empty()) return false;
-	std::shuffle(anchors.begin(), anchors.end(), rng);
-	std::vector<CutGlueCandidate> candidates;
-	bool found = false;
-	for(size_t ai=0; ai<anchors.size(); ai++){
-		build_cut_glue_candidates_for_anchor(occ, anchors[ai], candidates);
-		if(!candidates.empty()){ found = true; break; }
-	}
-	if(!found) return false;
-	int pick_c = int(val(rng) * candidates.size());
-	if(pick_c >= int(candidates.size())) pick_c = int(candidates.size()) - 1;
-	const CutGlueCandidate& chosen = candidates[pick_c];
-#ifdef LOG_UPDATES
-	if(chosen.kind == CutGlueKind::SegmentExchange) segment_exchange_attempts++;
-	else if(chosen.kind == CutGlueKind::InverseSegmentExchange) inverse_exchange_attempts++;
-	else degenerate_inverse_attempts++;
-#endif
-	int oldSq[qmax];
-	memcpy(oldSq, Sq, q*sizeof(int));
-	bool ok = apply_cut_glue_candidate(chosen);
-	if(!ok){
-		memcpy(Sq, oldSq, q*sizeof(int));
-		return false;
-	}
-#if ENABLE_CENTRAL_STATE_FILTER
-	central_filter_checks++;
-	if(central_filter_rejects(lattice, q, Sq)){
-		central_filter_rejections++;
-		memcpy(Sq, oldSq, q*sizeof(int));
-		invalidate_true_loop_cache();
-		return false;
-	}
-#endif
-	invalidate_true_loop_cache();
-#ifdef LOG_UPDATES
-	// Debug closure check: transformed sequence must remain a closed walk.
-	std::vector<std::bitset<N>> dbg_states;
-	build_state_trace(lattice, q, Sq, dbg_states);
-	if(dbg_states.empty() || dbg_states[0] != dbg_states[q]){
-		memcpy(Sq, oldSq, q*sizeof(int));
-		invalidate_true_loop_cache();
-		return false;
-	}
-	if(chosen.kind == CutGlueKind::SegmentExchange){ segment_exchange_count++; segment_exchange_accepts++; }
-	else if(chosen.kind == CutGlueKind::InverseSegmentExchange){ inverse_exchange_count++; inverse_exchange_accepts++; }
-	else{ degenerate_inverse_count++; degenerate_inverse_accepts++; }
-#endif
-	return true;
+	return apply_segment_exchange(Sq, true_loop_cache.states, cuts);
 }
 
-bool do_multiset_cut_glue(int depth_max){
-	if(depth_max <= 0) return false;
-	int depth = 1 + int(val(rng) * depth_max);
-	if(depth > depth_max) depth = depth_max;
-	bool changed = false;
-	int used_depth = 0;
-	for(int t=0;t<depth;t++){
-		if(!general_cut_glue_step()) break;
-		changed = true;
-		used_depth++;
-	}
-#ifdef LOG_UPDATES
-	if(used_depth > 0){
-		multistep_depth_total += static_cast<unsigned long long>(used_depth);
-		multistep_steps_total += 1ULL;
-	}
-#endif
-	return changed;
-}
 
-void print_true_loop_acceptance_rates(unsigned long long completed_updates, bool final_report = false){
-	double inner_rate = (inner_attempts > 0) ? double(inner_accepts) / double(inner_attempts) : 0.0;
-	double exchange_rate = (exchange_attempts > 0) ? double(exchange_accepts) / double(exchange_attempts) : 0.0;
-	if(final_report){
-		std::cout << "Acceptance rates:" << std::endl;
-		std::cout << "  Inner loop reversal: " << inner_rate
-		          << " (" << inner_accepts << "/" << inner_attempts << ")" << std::endl;
-		std::cout << "  Loop exchange:       " << exchange_rate
-		          << " (" << exchange_accepts << "/" << exchange_attempts << ")" << std::endl;
-#if ENABLE_CENTRAL_STATE_FILTER
-		double veto_rate = central_filter_checks ? double(central_filter_rejections)/double(central_filter_checks) : 0.0;
-		std::cout << "  Central filter vetoes: " << central_filter_rejections
-		          << "/" << central_filter_checks << " filter evaluations (" << veto_rate << ")" << std::endl;
-#endif
-	} else{
-		std::cout << "[Step " << completed_updates << "] "
-		          << "Inner: " << inner_rate << " (" << inner_accepts << "/" << inner_attempts << ")"
-		          << ", Exchange: " << exchange_rate << " (" << exchange_accepts << "/" << exchange_attempts << ")"
-		          << std::endl;
-	}
-}
 
 // Recompute energies E_i along the operator sequence and the product of d_k terms.
 void GetEnergies(){
@@ -1528,191 +1355,203 @@ void update(){
 
 #else
 
-// Composite update (Sec. IV D.6): chain of basic updates + accumulated proposal factors.
+bool pick_distinct_indices(int n, int k, std::vector<int>& out){
+	out.clear();
+	if(n < k || k <= 0) return false;
+	std::vector<int> pool(n);
+	for(int i=0;i<n;i++) pool[i] = i;
+	for(int i=0;i<k;i++){
+		int r = i + int(val(rng) * (n - i));
+		if(r >= n) r = n - 1;
+		int t = pool[i]; pool[i] = pool[r]; pool[r] = t;
+		out.push_back(pool[i]);
+	}
+	std::sort(out.begin(), out.end());
+	return true;
+}
+
+std::bitset<Ncycles> window_cycles(const int* word, int length){
+	std::bitset<Ncycles> result;
+	result.set();
+	for(int i=0;i<length;i++) result &= P_in_cycles[word[i]];
+	return result;
+}
+
+bool propose_cycle_completion(double& ratio, int& cycle_index){
+	if(Ncycles == 0) return false;
+	const int max_removed = std::min(q, rmax);
+	const int removed = std::uniform_int_distribution<int>(0, max_removed)(rng);
+	const int cut = std::uniform_int_distribution<int>(0, q-removed)(rng);
+	if(!NoRepetitionCheck(Sq+cut, removed)) return false;
+	const auto forward = window_cycles(Sq+cut, removed);
+	if(forward.none()) return false;
+	int choice = std::uniform_int_distribution<int>(0, int(forward.count())-1)(rng);
+	for(cycle_index=0; !forward.test(cycle_index) || choice-- > 0; cycle_index++) {}
+	auto complement = cycles[cycle_index];
+	for(int i=0;i<removed;i++) complement.reset(Sq[cut+i]);
+	std::vector<int> added;
+	for(int i=0;i<Nop;i++) if(complement.test(i)) added.push_back(i);
+	const int inserted = int(added.size());
+	const int candidate_q = q-removed+inserted;
+	if(candidate_q >= qmax){ qmax_achieved = 1; return false; }
+	const int reverse_max = std::min(candidate_q, rmax);
+	if(inserted > reverse_max) return false;
+	const auto reverse = window_cycles(added.data(), inserted);
+	if(!reverse.test(cycle_index)) return false;
+	const double log_order_ratio = std::lgamma(inserted+1.0)-std::lgamma(removed+1.0);
+	ratio = double(max_removed+1)/(reverse_max+1)
+		* double(forward.count())/reverse.count() * std::exp(log_order_ratio);
+	std::shuffle(added.begin(), added.end(), rng);
+	memmove(Sq+cut+inserted, Sq+cut+removed, (q-cut-removed)*sizeof(int));
+	std::copy(added.begin(), added.end(), Sq+cut);
+	q = candidate_q;
+	return true;
+}
+
+bool propose_loop_reversal(){
+	std::vector<int> cuts;
+	if(q < 2 || !pick_distinct_indices(q+1, 2, cuts)) return false;
+	ensure_true_loop_cache();
+	const int first = cuts[0], last = cuts[1];
+	if(last-first < 2 || true_loop_cache.states[first] != true_loop_cache.states[last]) return false;
+	std::reverse(Sq+first, Sq+last);
+	for(int i=first;i<last;i++) Sq[i] = inverse_operator(Sq[i]);
+	return true;
+}
+
+bool propose_loop_exchange(){
+	std::vector<int> cuts;
+	if(q < 4 || !pick_distinct_indices(q+1, 3, cuts)) return false;
+	ensure_true_loop_cache();
+	const int first = cuts[0], mid = cuts[1], last = cuts[2];
+	const auto& states = true_loop_cache.states;
+	if(mid-first < 2 || last-mid < 2 || states[first] != states[mid] || states[mid] != states[last]) return false;
+	std::rotate(Sq+first, Sq+mid, Sq+last);
+	return true;
+}
+
+// Select one reversible elementary proposal and commit it with Metropolis-Hastings.
 void update(){
-	if(save_data_flag){ save_QMC_data(); exit(0); }; // checkpoint on SIGTERM
-	int i,m,p,r,u,oldq,cont; double oldE, oldE2, v = Nop>0 ? val(rng) : 1; ExExFloat newWeight; double Rfactor; // locals
-	if(v < 0.8){ // composite update
-		const int active_moves = 4 + (ENABLE_TRUE_LOOP_UPDATES ? 2 : 0) + (ENABLE_MULTISET_CUT_GLUE ? 1 : 0);
-		const double inv_moves = 1.0 / double(active_moves);
-		const double t_swap = 1.0 * inv_moves;
-		const double t_del = 2.0 * inv_moves;
-		const double t_ins = 3.0 * inv_moves;
-		const double t_cycle = 4.0 * inv_moves;
-		const double t_inner = t_cycle + (ENABLE_TRUE_LOOP_UPDATES ? inv_moves : 0.0);
-		const double t_exchange = t_inner + (ENABLE_TRUE_LOOP_UPDATES ? inv_moves : 0.0);
-		const double t_multiset = t_exchange + (ENABLE_MULTISET_CUT_GLUE ? inv_moves : 0.0);
-		Rfactor = 1; oldq = q; memcpy(Sq_backup,Sq,q*sizeof(int)); memcpy(cycles_used_backup,cycles_used,Ncycles*sizeof(int)); // backup
-		newWeight = currWeight; // start from current weight
-		bool used_cycle_completion = false; // track if a cycle completion was applied in this composite update
-		do{
-			cont = 0; v = val(rng); // decide which basic move to try
-			// Uniform probability across active composite moves.
-			if(v < t_swap){ // attempt to swap Sq[m] and Sq[m+1]
-				if(q>=2){
-					#ifdef LOG_UPDATES
-					log_update_attempt(UPD_SWAP);
-					#endif
-					m = int(val(rng)*(q-1)); // m is between 0 and (q-2)
-					if(Sq[m]!=Sq[m+1]){
-						oldE = Energies[m+1]; old_currD = currD; // cache
-						p = Sq[m]; Sq[m] = Sq[m+1]; Sq[m+1] = p; // swap
-						GetEnergies(); // recompute energies and currD
-						newWeight = UpdateWeightReplace(oldE,Energies[m+1]); // update divdiff
-						if(REALW(currD) == 0) cont = 1; // zero-weight => continue composite update
-						#ifdef LOG_UPDATES
-						if(!cont) log_update_accept(UPD_SWAP);
-						#endif
-					}
-				}
-			} else if(v < t_del){ // attempt to delete Sq[m] and Sq[m+1]
-				if(q>=2){
-					#ifdef LOG_UPDATES
-					log_update_attempt(UPD_PAIR_DELETE);
-					#endif
-					m = int(val(rng)*(q-1)); // m is between 0 and (q-2)
-					if(Sq[m]==Sq[m+1]){
-						oldE = Energies[m]; oldE2 = Energies[m+1]; old_currD = currD; // cache
-						for(i=m;i<q-2;i++) Sq[i] = Sq[i+2]; q-=2; // remove pair
-						GetEnergies(); Rfactor /= Nop; // adjust proposal ratio for delete
-						newWeight = UpdateWeightDel(oldE,oldE2); // update divdiff
-						if(REALW(currD) == 0) cont = 1; // zero-weight => continue composite update
-						#ifdef LOG_UPDATES
-						if(!cont) log_update_accept(UPD_PAIR_DELETE);
-						#endif
-					}
-				}
-			} else if(v < t_ins){
-				if(q+2<qmax){ // attempt to insert Sq[m] and Sq[m+1]
-					#ifdef LOG_UPDATES
-					log_update_attempt(UPD_PAIR_INSERT);
-					#endif
-					m = int(val(rng)*(q+1)); // m is between 0 and q
-					old_currD = currD; p = diceNop(rng); // choose operator to insert
-					for(i=q-1;i>=m;i--) Sq[i+2] = Sq[i]; q+=2; Sq[m] = Sq[m+1] = p; // insert pair
-					GetEnergies(); Rfactor *= Nop; // adjust proposal ratio for insert
-					newWeight = UpdateWeightIns(Energies[m],Energies[m+1]); // update divdiff
-					if(REALW(currD) == 0) cont = 1; // zero-weight => continue composite update
-					#ifdef LOG_UPDATES
-					if(!cont) log_update_accept(UPD_PAIR_INSERT);
-					#endif
-				} else qmax_achieved = 1; // hit qmax limit
-			} else if(v < t_cycle){ // attempting a fundamental cycle completion
-				int j = 0, inv_pr; double wfactor; // locals for cycle selection
-				#ifdef LOG_UPDATES
-				log_update_attempt(UPD_CYCLE_COMPLETE);
-				#endif
-				u = geometric_int(rng); // a random integer u is picked according to geometric distribution
-				if(q >= u+rmin){
-					inv_pr = min(rmax,q-u)-(rmin)+1; // count of r choices
-					r = int(val(rng)*inv_pr) + (rmin);  // r is random integer between rmin and min(rmax,q-u)
-					PickSubsequence(r+u); // indexes are min_index..max_index inclusive
-					std::shuffle(Sq_subseq,Sq_subseq+r+u,rng); // randomize order
-					if(NoRepetitionCheck(Sq_subseq,r)){
-						for(i=0;i<u;i++) Sq_gaps[i] = Sq_subseq[i+r]; // select u "gap" operators
-						m = FindCycles(r); // pick a cycle that contains S
-						if(found_cycles > 0){ // cycles[m] is a valid completion cycle
-							P = cycles[m]; for(i=0;i<r;i++) P.reset(Sq_subseq[i]); // compute complement P \ S
-							p = P.count(); // here, p is length of the complement sequence S'
-							if(q+p-r < qmax){
-								if(r<p)	     for(i=q-1;i>max_index;i--) Sq[i+p-r] = Sq[i]; // shift right
-								else if(r>p) for(i=max_index+1;i<q;i++) Sq[i+p-r] = Sq[i]; // shift left
-								for(i=0;i<p;i++){ while(!P.test(j)) j++; Sq_subseq[i] = Sq[min_index+i] = j++;} // fill S'
-								for(i=0;i<u;i++) Sq[min_index+p+i] = Sq_gaps[i]; // append gaps
-								std::shuffle(Sq+min_index,Sq+min_index+p+u,rng); // randomize local order
-								q += p-r; // the length q may have changed
-								newWeight = UpdateWeight(); // recompute weight for new sequence
-								wfactor = found_cycles; FindCycles(p); wfactor /= found_cycles; // nc/nc'
-								wfactor *= factorial[p]/factorial[r]; // r!/p! from permutations
-								wfactor *= inv_pr; inv_pr = min(rmax,q-u)-(rmin)+1; wfactor /= inv_pr; // pr(q)/pr(q')
-								Rfactor *= wfactor; // accumulate proposal ratio
-								cycles_used[m] = 1; // track cycle usage
-								used_cycle_completion = true;
-								if(REALW(currD) == 0) cont = 1; // zero-weight => continue composite update
-							} else qmax_achieved = 1; // would exceed qmax
-						}
-					}
-				}
-			// Inner-loop reversal proposal.
-			} else if(v < t_inner){
-#if ENABLE_TRUE_LOOP_UPDATES
-				if(q>=2){
-					ExExFloat baseWeight = currWeight; // keep composite baseline for final Metropolis
-					if(do_true_inner_loop_reversal()){
-						newWeight = currWeight;         // candidate weight after accepted true-loop move
-						if(REALW(currD) == 0) cont = 1; // keep composite continuation logic consistent
-					}
-					currWeight = baseWeight;          // restore baseline; commit/reject happens at composite end
-				}
+	if(save_data_flag){ save_QMC_data(); exit(0); }
+	ExExFloat newWeight;
+	const double family = Nop > 0 ? val(rng) : 1;
+	if(family < 0.8){
+		UpdateType moves[] = {UPD_SWAP, UPD_PAIR_DELETE, UPD_PAIR_INSERT,
+			UPD_CYCLE_COMPLETE, UPD_INNER_REVERSAL, UPD_LOOP_EXCHANGE,
+			UPD_MULTISET_CUT_GLUE};
+		int count = 3;
+		moves[count++] = UPD_CYCLE_COMPLETE;
+		if(ENABLE_TRUE_LOOP_UPDATES) moves[count++] = UPD_INNER_REVERSAL;
+		if(ENABLE_TRUE_LOOP_UPDATES) moves[count++] = UPD_LOOP_EXCHANGE;
+		if(ENABLE_MULTISET_CUT_GLUE) moves[count++] = UPD_MULTISET_CUT_GLUE;
+		const auto move = moves[std::uniform_int_distribution<int>(0,count-1)(rng)];
+#ifdef LOG_UPDATES
+		log_update_attempt(move);
 #endif
-			// Same-vertex loop-exchange proposal.
-			} else if(v < t_exchange){
-#if ENABLE_TRUE_LOOP_UPDATES
-				if(q>=4){
-					ExExFloat baseWeight = currWeight; // keep composite baseline for final Metropolis
-					if(do_true_loop_exchange()){
-						newWeight = currWeight;          // candidate weight after accepted true-loop move
-						if(REALW(currD) == 0) cont = 1;  // keep composite continuation logic consistent
-					}
-					currWeight = baseWeight;           // restore baseline; commit/reject happens at composite end
-				}
-#endif
-			} else if(v < t_multiset){
-#if ENABLE_MULTISET_CUT_GLUE
-				if(do_multiset_cut_glue(MULTISET_CUT_GLUE_DEPTH_MAX)){
-					#ifdef LOG_UPDATES
-					log_update_attempt(UPD_MULTISET_CUT_GLUE); // attempt means a valid candidate was proposed
-					log_update_accept(UPD_MULTISET_CUT_GLUE);
-					#endif
-				}
-#endif
-			}
-		} while(cont &&
-#ifdef HURRY_ON_SIGTERM
-			!save_data_flag && // optionally break early on SIGTERM
-#endif
-			val(rng) > COMPOSITE_UPDATE_BREAK_PROBABILITY); // loop while zero-weight and not breaking
-		if(REALW(currD) != 0 && val(rng) < Metropolis(newWeight*Rfactor)){ // final accept
-			currWeight = newWeight; // commit composite update
-			#ifdef LOG_UPDATES
-			if(used_cycle_completion) accepted_fundamental_cycles++;
-			#endif
-		} else{ // reject composite update
-			q = oldq; // restore length
-			memcpy(Sq,Sq_backup,q*sizeof(int)); // restore sequence
-			memcpy(cycles_used,cycles_used_backup,Ncycles*sizeof(int)); // restore cycle usage
-			currWeight = UpdateWeight(); // recompute weight
+		const int oldq = q;
+		memcpy(Sq_backup, Sq, q*sizeof(int));
+		double ratio = 1;
+		int cut = 0, cycle_index = -1;
+		switch(move){
+		case UPD_SWAP:
+			if(q < 2) return;
+			cut = std::uniform_int_distribution<int>(0,q-2)(rng);
+			if(Sq[cut] == Sq[cut+1]) return;
+			std::swap(Sq[cut], Sq[cut+1]);
+			break;
+		case UPD_PAIR_DELETE:
+			if(q < 2) return;
+			cut = std::uniform_int_distribution<int>(0,q-2)(rng);
+			if(Sq[cut] != Sq[cut+1]) return;
+			memmove(Sq+cut, Sq+cut+2, (q-cut-2)*sizeof(int));
+			q -= 2;
+			ratio = 1.0/Nop;
+			break;
+		case UPD_PAIR_INSERT: {
+			if(q+2 >= qmax){ qmax_achieved = 1; return; }
+			cut = std::uniform_int_distribution<int>(0,q)(rng);
+			const int p = diceNop(rng);
+			memmove(Sq+cut+2, Sq+cut, (q-cut)*sizeof(int));
+			Sq[cut] = Sq[cut+1] = p;
+			q += 2;
+			ratio = Nop;
+			break;
 		}
-	} else if(v < 0.9 && q>=2){ // attempting a block swap
-		m = q==2 ? 0 : int(val(rng)*(q-1)); // m is between 0 and (q-2)
-		oldE = currEnergy; for(i=0;i<=m;i++) ApplyOperator(Sq[i]); // compute z' after prefix
-		for(i=0;i<=m;i++)  Sq_backup[q-1-m+i] = Sq[i]; // reverse prefix into tail
-		for(i=m+1;i<q;i++) Sq_backup[i-m-1] = Sq[i]; // shift suffix forward
-		for(i=0;i<q;i++) { p = Sq[i]; Sq[i] = Sq_backup[i]; Sq_backup[i] = p;} // swap buffers
-		memcpy(Energies_backup,Energies,(q+1)*sizeof(double)); // backup energies
-		GetEnergies(); newWeight = UpdateWeightReplace(oldE,currEnergy); // update weight for new z
-		if(val(rng) < Metropolis(newWeight)){ // accept
-			z = lattice; currWeight = newWeight; // keep new classical state
-		} else{ UpdateWeightReplace(currEnergy,oldE); currEnergy = oldE; // revert weight bookkeeping
-			lattice = z; memcpy(Sq,Sq_backup,q*sizeof(int)); // restore lattice + sequence
-			memcpy(Energies,Energies_backup,(q+1)*sizeof(double)); // restore energies
+		case UPD_CYCLE_COMPLETE:
+			if(!propose_cycle_completion(ratio, cycle_index)) return;
+			break;
+		case UPD_INNER_REVERSAL:
+			if(!propose_loop_reversal()) return;
+			inner_attempts++;
+			break;
+		case UPD_LOOP_EXCHANGE:
+			if(!propose_loop_exchange()) return;
+			exchange_attempts++;
+			break;
+		case UPD_MULTISET_CUT_GLUE:
+			if(!propose_segment_exchange()) return;
+			break;
+		default:
+			return;
 		}
-	} else{ // flip of a random spin
-		std::bitset<N> lattice_before = lattice;
-		bool move_ready = false;
+		invalidate_true_loop_cache();
+		newWeight = GetWeight();
+		if(newWeight.sgn() != 0 && val(rng) < Metropolis(newWeight*ratio)){
+			currWeight = newWeight;
+			if(cycle_index >= 0) cycles_used[cycle_index] = 1;
+			if(move == UPD_INNER_REVERSAL) inner_accepts++;
+			if(move == UPD_LOOP_EXCHANGE) exchange_accepts++;
+#ifdef LOG_UPDATES
+			log_update_accept(move);
+			if(cycle_index >= 0) accepted_fundamental_cycles++;
+#endif
+		}else{
+			q = oldq;
+			memcpy(Sq, Sq_backup, q*sizeof(int));
+			currWeight = GetWeight();
+		}
+	}else if(family < 0.9 && q >= 2){
+#ifdef LOG_UPDATES
+		log_update_attempt(UPD_BLOCK_SWAP);
+#endif
+		const int cut = std::uniform_int_distribution<int>(1,q-1)(rng);
+		const auto old_root = lattice;
+		for(int j=0;j<cut;j++) ApplyOperator(Sq[j]);
+		std::rotate(Sq, Sq+cut, Sq+q);
+		invalidate_true_loop_cache();
+		newWeight = GetWeight();
+		if(val(rng) < Metropolis(newWeight)){
+			z = lattice;
+			currWeight = newWeight;
+#ifdef LOG_UPDATES
+			log_update_accept(UPD_BLOCK_SWAP);
+#endif
+		}else{
+			lattice = old_root;
+			std::rotate(Sq, Sq+q-cut, Sq+q);
+			currWeight = GetWeight();
+		}
+	}else{
+#ifdef LOG_UPDATES
+		log_update_attempt(UPD_SPIN_FLIP);
+#endif
+		const auto old_root = lattice;
 		if(experiment_target_particles >= 0){
-			move_ready = propose_particle_conserving_classical_move();
-		} else{
-			p = diceN(rng);	lattice.flip(p); move_ready = true;
+			if(!propose_particle_conserving_classical_move()) return;
+		}else{
+			lattice.flip(diceN(rng));
 		}
-		if(!move_ready) return;
-		newWeight = UpdateWeight(); // propose spin flip
-		if(val(rng) < Metropolis(newWeight)) { z = lattice; currWeight = newWeight;} // accept
-			else {
-				if(experiment_target_particles >= 0) revert_particle_conserving_classical_move(lattice_before);
-				else lattice.flip(p);
-				currWeight = UpdateWeight();
-			} // reject + restore
+		newWeight = GetWeight();
+		if(val(rng) < Metropolis(newWeight)){
+			z = lattice;
+			currWeight = newWeight;
+#ifdef LOG_UPDATES
+			log_update_accept(UPD_SPIN_FLIP);
+#endif
+		}else{
+			lattice = old_root;
+			currWeight = GetWeight();
+		}
 	}
 }
 
